@@ -19,7 +19,7 @@ The engine is chosen for you when you pick a model: models with vision weights (
 ## Install
 
 ```sh
-git clone https://github.com/<you>/mlxtui.git
+git clone https://github.com/HodsonTech/mlxtui.git
 cd mlxtui
 pip install -e .        # or: pipx install .
 ```
@@ -87,4 +87,4 @@ The tests use temporary folders and don't touch your real config or model cache.
 
 ## License
 
-Not chosen yet.
+MIT. See [LICENSE](LICENSE). You may use, change and sell this software, as long as the copyright notice stays in your copies.

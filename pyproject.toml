@@ -8,8 +8,9 @@ version = "0.1.0"
 description = "Terminal control panel for local MLX model servers (mlx-lm and mlx-vlm)"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "UNLICENSED" }
+license = { text = "MIT" }
 dependencies = []
+urls = { Homepage = "https://github.com/HodsonTech/mlxtui" }
 
 [project.scripts]
 mlxtui = "mlxtui.__main__:main"
