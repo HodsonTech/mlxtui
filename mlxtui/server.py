@@ -70,9 +70,20 @@ def start(c):
     env = dict(os.environ, HF_HOME=root, HF_HUB_OFFLINE="1")
     if os.path.isdir(c["model"]):  # a local folder needs no download lookups
         env.pop("HF_HUB_OFFLINE")
+    note = ""
+    if c.get("auto_context", True) and c.get("engine") != "mlx_vlm":
+        from .context import recommend  # local import: clients imports this module
+        ctx, note = recommend(c)
+        if ctx and "hermes-mlx" in c.get("clients", []):
+            from . import clients
+            try:
+                clients.set_hermes_mlx_context(ctx)
+            except (OSError, RuntimeError) as e:
+                note += f" (hermes not updated: {e})"
     with open(LOG, "w") as lf:
         subprocess.Popen(server_cmd(c), stdout=lf, stderr=lf, env=env, start_new_session=True)
-    return "Starting... loading weights (30-60s for big models)."
+    msg = "Starting... loading weights (30-60s for big models)."
+    return f"{msg} {note}" if note else msg
 
 
 def stop():

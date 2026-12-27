@@ -8,10 +8,12 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from mlxtui import clients  # noqa: E402
+from mlxtui import clients, context, server  # noqa: E402
+from mlxtui.context import kv_bytes_per_token, pick_context, recommend  # noqa: E402
 from mlxtui.models import find_models, has_vision_weights, model_engine  # noqa: E402
 from mlxtui.server import served_model_id, server_cmd  # noqa: E402
 
@@ -150,6 +152,70 @@ class ClientTests(unittest.TestCase):
             text = f.read()
         self.assertIn("base_url: http://127.0.0.1:8080/v1", text)
         self.assertIn("default: example-org/Test-Model", text)
+
+
+class ContextTests(unittest.TestCase):
+    # Qwen3-Coder-30B-A3B shape: 48 layers, 4 KV heads, head dim 128
+    CFG = {"num_hidden_layers": 48, "num_key_value_heads": 4, "head_dim": 128,
+           "hidden_size": 2048, "num_attention_heads": 32, "max_position_embeddings": 262144}
+
+    def test_kv_bytes_per_token(self):
+        self.assertEqual(kv_bytes_per_token(self.CFG, "off"), 98304)   # 16-bit
+        self.assertEqual(kv_bytes_per_token(self.CFG, "8"), 49152)
+        self.assertEqual(kv_bytes_per_token(self.CFG, "4"), 24576)
+
+    def test_head_dim_falls_back_to_hidden_size(self):
+        cfg = dict(self.CFG)
+        del cfg["head_dim"]
+        # 2048 hidden / 32 heads = head dim 64, so half the 128-dim cost
+        self.assertEqual(kv_bytes_per_token(cfg, "off"), 2 * 48 * 4 * 64 * 16 / 8)
+
+    def test_pick_context_respects_budget(self):
+        per_token = kv_bytes_per_token(self.CFG, "8")
+        # 6.4 GB is exactly 128k at 8-bit; a bit less than that must drop to 64k
+        self.assertEqual(pick_context(per_token, 6.5e9, 262144), 131072)
+        self.assertEqual(pick_context(per_token, 6.0e9, 262144), 65536)
+
+    def test_pick_context_respects_native_max(self):
+        per_token = kv_bytes_per_token(self.CFG, "8")
+        self.assertEqual(pick_context(per_token, 1e12, 65536), 65536)
+
+    def test_pick_context_nothing_fits(self):
+        self.assertEqual(pick_context(98304, 1e6, 262144), 0)
+
+    def test_recommend_uses_model_folder_and_margin(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "config.json"), "w") as f:
+                json.dump(self.CFG, f)
+            c = {"model": d, "kv_bits": "8", "context_margin_gb": "6"}
+            with mock.patch.object(context, "reclaimable_bytes", return_value=20e9):
+                ctx, note = recommend(c)
+            # 20 GB - 6 GB margin = 14 GB budget; 14 GB / 49152 B per token ~ 285k, capped at native 262144
+            self.assertEqual(ctx, 262144)
+            self.assertIn("auto context", note)
+
+    def test_start_writes_hermes_context_when_managed(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "config.json"), "w") as f:
+                json.dump(self.CFG, f)
+            c = {"model": d, "kv_bits": "8", "context_margin_gb": "6", "engine": "mlx_lm",
+                 "clients": ["hermes-mlx"], "python_lm": "/bin/echo", "port": "8080",
+                 "host": "127.0.0.1", "temp": "1", "top_p": "1", "top_k": "0", "min_p": "0",
+                 "max_tokens": "8192", "thinking": "default", "extra": "", "cache_roots": [d]}
+            path = os.path.join(d, "hermes.yaml")
+            with open(path, "w") as f:
+                f.write("model:\n  provider: custom\n  context_length: 65536\n")
+            with mock.patch.object(clients, "PATHS", dict(clients.PATHS, **{"hermes-mlx": path})), \
+                 mock.patch.object(context, "reclaimable_bytes", return_value=20e9), \
+                 mock.patch.object(server, "server_pids", return_value=[]), \
+                 mock.patch.object(server.subprocess, "Popen"), \
+                 mock.patch.object(server, "LOG", os.path.join(d, "server.log")), \
+                 mock.patch.object(server, "LOG_DIR", d):
+                msg = server.start(c)
+            with open(path) as f:
+                text = f.read()
+            self.assertIn("context_length: 262144", text)
+            self.assertIn("auto context", msg)
 
 
 if __name__ == "__main__":

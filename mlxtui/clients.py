@@ -132,6 +132,11 @@ def client_points_at_mlx(name):
     return False
 
 
+def set_hermes_mlx_context(tokens):
+    """Set the context window hermes -p mlx will budget for."""
+    _yaml_set(PATHS["hermes-mlx"], context_length=str(tokens))
+
+
 def set_client(name, c):
     """Point one tool at the local server. Returns a one-line result."""
     mlx_url = f"http://127.0.0.1:{c['port']}/v1"

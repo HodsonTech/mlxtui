@@ -38,6 +38,8 @@ DEFAULTS = {
     "max_tokens": "8192",
     "thinking": "default",
     "kv_bits": "off",
+    "auto_context": True,             # size the context window from free memory at each start
+    "context_margin_gb": "6",         # RAM kept free for other apps when auto_context is on
     "extra": "",
     "clients": [],                    # tools mlxtui manages, e.g. ["pi", "opencode"]
 }
