@@ -55,6 +55,10 @@ def load():
         c.update({k: v for k, v in saved.items() if k in DEFAULTS})
     except (OSError, ValueError):
         pass
+    # The standard Hugging Face cache is always scanned, plus any extra folders saved in config.
+    default = default_cache_root()
+    if default not in c["cache_roots"]:
+        c["cache_roots"] = [default] + list(c["cache_roots"])
     return c
 
 
