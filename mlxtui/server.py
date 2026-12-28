@@ -32,10 +32,36 @@ def server_cmd(c):
             cmd += ["--kv-bits", c["kv_bits"]]
     if c["extra"].strip():
         try:
-            cmd += shlex.split(c["extra"])
+            extra = shlex.split(c["extra"])
         except ValueError:
-            pass
+            extra = []
+        if c.get("engine") == "mlx_vlm":
+            # --prompt-cache-* are mlx_lm flags; mlx_vlm.server rejects them and exits at once.
+            cleaned, skip = [], False
+            for a in extra:
+                if skip:
+                    skip = False
+                    continue
+                if a.startswith("--prompt-cache"):
+                    skip = not ("=" in a)
+                    continue
+                cleaned.append(a)
+            extra = cleaned
+        cmd += extra
     return cmd
+
+
+def failure_lines(n=8):
+    """The error lines from the last server log, for showing why a start failed."""
+    try:
+        with open(LOG, errors="replace") as f:
+            lines = [l.strip() for l in f.read().splitlines() if l.strip()]
+    except OSError:
+        return []
+    hits = [i for i, l in enumerate(lines) if "error" in l.lower() or "traceback" in l.lower()]
+    if not hits:
+        return lines[-n:]
+    return lines[hits[-1]:hits[-1] + n]
 
 
 def server_pids():

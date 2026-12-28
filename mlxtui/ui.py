@@ -7,7 +7,7 @@ import time
 from . import clients
 from .config import LOG, load, save
 from .models import find_models, model_engine
-from .server import api_state, server_pids, start, stop
+from .server import api_state, failure_lines, server_pids, start, stop
 
 HELP = {
     "engine": "mlx_lm = text-only server for most MLX models. mlx_vlm = vision server, so images can go in chats. Picking a model sets this for you.",
@@ -298,9 +298,17 @@ def run(scr):
     c = load()
     models = find_models(c["cache_roots"])
     sel, note, status, last = 0, "", "stopped", 0
+    watching = False  # True from a start until the server is ready or stopped by hand
     while True:
         if time.time() - last > 1.0:
-            status, last = api_state(c), time.time()
+            prev, status, last = status, api_state(c), time.time()
+            if watching and status == "ready":
+                watching = False
+            if watching and prev != "stopped" and status == "stopped":
+                watching = False
+                shown = [l[:72] for l in failure_lines()] or ["The server exited with no error text. See the log (L)."]
+                message(scr, "Server stopped during start", shown)
+                note = "Start failed. Fix the setting, then press S."
         draw(scr, c, sel, status, note, models)
         scr.timeout(1000)
         k = scr.getch()
@@ -327,11 +335,11 @@ def run(scr):
             if status != "stopped":
                 note = "Changes apply the next time the server starts (R to restart)."
         elif k in (ord("s"), ord("S")):
-            note = start(c); last = 0
+            note = start(c); last = 0; watching = True
         elif k in (ord("x"), ord("X")):
-            note = stop(); last = 0
+            note = stop(); last = 0; watching = False
         elif k in (ord("r"), ord("R")):
-            stop(); note = start(c); last = 0
+            stop(); note = start(c); last = 0; watching = True
         elif k in (ord("l"), ord("L")):
             show_log(scr)
         elif k in (ord("q"), ord("Q")):
