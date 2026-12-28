@@ -137,6 +137,20 @@ def set_hermes_mlx_context(tokens):
     _yaml_set(PATHS["hermes-mlx"], context_length=str(tokens))
 
 
+def refresh_mlx_clients(c):
+    """After a model or engine change, re-point every installed tool that already uses the local
+    server, so it knows the new model id. Tools on Unsloth are left alone. Returns one-line notes."""
+    notes = []
+    for name in installed_clients():
+        if not client_points_at_mlx(name):
+            continue
+        try:
+            notes.append(set_client(name, c))
+        except (OSError, ValueError) as e:
+            notes.append(f"{name}: not updated ({e})")
+    return notes
+
+
 def set_client(name, c):
     """Point one tool at the local server. Returns a one-line result."""
     mlx_url = f"http://127.0.0.1:{c['port']}/v1"

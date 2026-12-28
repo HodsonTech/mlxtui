@@ -320,14 +320,17 @@ def run(scr):
         elif k == curses.KEY_DOWN: sel = (sel + 1) % len(FIELDS)
         elif k in (10, 13, ord(" ")):
             key, label, kind, opts = FIELDS[sel]
+            synced = []
             if kind == "clients":
                 clients_screen(scr, c)
             elif kind == "model":
                 models = find_models(c["cache_roots"])
                 choose_model(scr, c, models)
+                synced = clients.refresh_mlx_clients(c)
             elif kind == "choice":
                 c[key] = opts[(opts.index(c[key]) + 1) % len(opts)]
                 save(c)
+                synced = clients.refresh_mlx_clients(c) if key == "engine" else []
             else:
                 v = prompt(scr, label, c[key], opts)
                 if v is not None:
@@ -335,6 +338,8 @@ def run(scr):
                     save(c)
             if status != "stopped":
                 note = "Changes apply the next time the server starts (R to restart)."
+            if synced:
+                note = (note + "  " if note else "") + "Tools updated: " + "; ".join(synced)
         elif k in (ord("s"), ord("S")):
             note = start(c); last = 0; watching = True
         elif k in (ord("x"), ord("X")):
