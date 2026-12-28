@@ -89,9 +89,9 @@ def popup(scr, title, lines, h=None, w=None):
     h = h or min(H - 2, len(lines) + 4)
     y, x = (H - h) // 2, (W - w) // 2
     win = curses.newwin(h, w, y, x)
-    win.bkgd(" ", curses.color_pair(BOX))
+    win.bkgd(" ", curses.color_pair(BAR))
     win.box()
-    put(win, 0, 2, f" {title} ", curses.color_pair(BOX) | curses.A_BOLD)
+    put(win, 0, 2, f" {title} ", curses.color_pair(BAR) | curses.A_BOLD)
     return win
 
 
@@ -102,10 +102,10 @@ def prompt(scr, title, value, hint=""):
     scr.timeout(-1)
     while True:
         win.erase(); win.box()
-        put(win, 0, 2, f" {title} ", curses.color_pair(BOX) | curses.A_BOLD)
-        put(win, 2, 3, hint, curses.color_pair(BOX))
+        put(win, 0, 2, f" {title} ", curses.color_pair(BAR) | curses.A_BOLD)
+        put(win, 2, 3, hint, curses.color_pair(BAR))
         put(win, 3, 3, "".join(buf)[-62:].ljust(62), curses.color_pair(SEL))
-        put(win, 5, 3, "Enter = accept   Esc = cancel", curses.color_pair(BOX))
+        put(win, 5, 3, "Enter = accept   Esc = cancel", curses.color_pair(BAR))
         win.move(3, 3 + min(len(buf), 62))
         win.refresh()
         k = scr.getch()
@@ -128,7 +128,8 @@ def pick(scr, title, items, current=0):
     """items: list of (label, detail, attr). Returns the chosen index, or None."""
     H, W = scr.getmaxyx()
     h = min(H - 2, len(items) + 5)
-    w = min(W - 4, max(len(a) + len(b) for a, b, _ in items) + 12, 100)
+    hint = "Up/Down choose   Enter select   Esc cancel"
+    w = min(W - 4, max(max(len(a) + len(b) for a, b, _ in items) + 12, len(hint) + 8, len(title) + 8), 100)
     win = popup(scr, title, [], h=h, w=w)
     win.keypad(True)
     sel, top = current, 0
@@ -136,7 +137,7 @@ def pick(scr, title, items, current=0):
     scr.timeout(-1)
     while True:
         win.erase(); win.box()
-        put(win, 0, 2, f" {title} ", curses.color_pair(BOX) | curses.A_BOLD)
+        put(win, 0, 2, f" {title} ", curses.color_pair(BAR) | curses.A_BOLD)
         if sel < top: top = sel
         if sel >= top + vis: top = sel - vis + 1
         for i in range(vis):
@@ -144,8 +145,8 @@ def pick(scr, title, items, current=0):
             if j >= len(items): break
             a, b, attr = items[j]
             row = f" {a}".ljust(w - 8 - len(b)) + b + " "
-            put(win, 2 + i, 2, row, curses.color_pair(SEL) | curses.A_BOLD if j == sel else curses.color_pair(attr or BOX))
-        put(win, h - 2, 3, "Up/Down choose   Enter select   Esc cancel", curses.color_pair(BOX))
+            put(win, 2 + i, 2, row, curses.color_pair(SEL) | curses.A_BOLD if j == sel else curses.color_pair(attr or BAR))
+        put(win, h - 2, 3, "Up/Down choose   Enter select   Esc cancel", curses.color_pair(BAR))
         win.refresh()
         k = scr.getch()
         if k == curses.KEY_UP: sel = (sel - 1) % len(items)
@@ -157,7 +158,7 @@ def pick(scr, title, items, current=0):
 def message(scr, title, lines):
     win = popup(scr, title, lines + ["", "Press any key"])
     for i, l in enumerate(lines):
-        put(win, 2 + i, 3, l, curses.color_pair(BOX))
+        put(win, 2 + i, 3, l, curses.color_pair(BAR))
     win.refresh()
     scr.timeout(-1)
     scr.getch()
@@ -171,8 +172,8 @@ def show_log(scr):
         lines = ["(no log yet)"]
     win = popup(scr, "Server log (last lines)", lines, h=min(scr.getmaxyx()[0] - 2, 24), w=scr.getmaxyx()[1] - 6)
     for i, l in enumerate(lines):
-        put(win, 2 + i, 2, l, curses.color_pair(BOX))
-    put(win, win.getmaxyx()[0] - 2, 3, "Press any key", curses.color_pair(BOX) | curses.A_BOLD)
+        put(win, 2 + i, 2, l, curses.color_pair(BAR))
+    put(win, win.getmaxyx()[0] - 2, 3, "Press any key", curses.color_pair(BAR) | curses.A_BOLD)
     win.refresh()
     scr.timeout(-1)
     scr.getch()
