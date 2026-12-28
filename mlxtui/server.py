@@ -73,14 +73,36 @@ def server_pids():
     return [int(p) for p in out.split() if int(p) != me]
 
 
+LOAD_START = ("Pre-loading language model", "Loading model:")
+LOAD_DONE = ("Language model ready", "Model and processor loaded successfully")
+
+
+def load_state():
+    """'preloading' or 'loaded' from the current server log, or None if the log shows no load."""
+    try:
+        with open(LOG, errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return None
+    start = max((i for i, l in enumerate(lines) if any(s in l for s in LOAD_START)), default=None)
+    if start is None:
+        return None
+    done = any(any(d in l for d in LOAD_DONE) for l in lines[start:])
+    return "loaded" if done else "preloading"
+
+
 def api_state(c):
-    """'ready' | 'loading' | 'stopped'"""
+    """'stopped' | 'preloading' | 'loading' | 'ready'"""
+    if not server_pids():
+        return "stopped"
+    if load_state() == "preloading":
+        return "preloading"
     host = "127.0.0.1" if c["host"] == "0.0.0.0" else c["host"]
     try:
         urllib.request.urlopen(f"http://{host}:{c['port']}/v1/models", timeout=0.6)
         return "ready"
     except Exception:
-        return "loading" if server_pids() else "stopped"
+        return "loading"
 
 
 def start(c):

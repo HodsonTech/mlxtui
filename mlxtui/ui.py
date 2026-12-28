@@ -253,7 +253,8 @@ def draw(scr, c, sel, status, note, models):
     H, W = scr.getmaxyx()
     scr.bkgd(" ", curses.color_pair(BLUE))
     put(scr, 0, 0, " MLXTUI  -  LOCAL MLX SERVER ".center(W), curses.color_pair(BAR) | curses.A_BOLD)
-    st = {"ready": ("RUNNING", GOOD), "loading": ("LOADING...", HEAD), "stopped": ("STOPPED", WARN)}[status]
+    st = {"ready": ("RUNNING", GOOD), "preloading": ("PRE-LOADING...", HEAD),
+          "loading": ("LOADING...", HEAD), "stopped": ("STOPPED", WARN)}[status]
     put(scr, 2, 3, "Server status:", curses.color_pair(BLUE) | curses.A_BOLD)
     put(scr, 2, 18, f" {st[0]} ", curses.color_pair(st[1]) | curses.A_BOLD)
     if status == "ready":
@@ -303,6 +304,8 @@ def run(scr):
     while True:
         if time.time() - last > 1.0:
             prev, status, last = status, api_state(c), time.time()
+            if prev == "preloading" and status == "ready":
+                note = "Pre-load complete: the model is loaded and the server is ready."
             if watching and status == "ready":
                 watching = False
             if watching and prev != "stopped" and status == "stopped":
