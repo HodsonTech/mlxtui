@@ -41,6 +41,7 @@ DEFAULTS = {
     "auto_context": True,             # size the context window from free memory at each start
     "context_margin_gb": "6",         # RAM kept free for other apps when auto_context is on
     "extra": "",
+    "tool_context": "65536",          # context window the tools (pi, opencode, hermes) are told to use
     "clients": [],                    # tools mlxtui manages, e.g. ["pi", "opencode"]
 }
 

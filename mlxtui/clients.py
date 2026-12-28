@@ -151,16 +151,25 @@ def refresh_mlx_clients(c):
     return notes
 
 
+def tool_context(c):
+    """Context window to tell the tools, from the settings. Falls back to 65536 if the value is not a number."""
+    try:
+        return max(1024, int(str(c.get("tool_context", "")).strip()))
+    except ValueError:
+        return 65536
+
+
 def set_client(name, c):
     """Point one tool at the local server. Returns a one-line result."""
     mlx_url = f"http://127.0.0.1:{c['port']}/v1"
+    ctx = tool_context(c)
     mid = served_model_id(c)
     if name == "opencode":
         d = _jload(PATHS[name])
         d.setdefault("provider", {})[PROVIDER] = {
             "npm": "@ai-sdk/openai-compatible", "name": "Local mlx server",
             "options": {"baseURL": mlx_url, "apiKey": "not-needed"},
-            "models": {mid: {"name": "Local model", "limit": {"context": 65536, "output": 16384}}}}
+            "models": {mid: {"name": "Local model", "limit": {"context": ctx, "output": 16384}}}}
         d["model"] = d["small_model"] = f"{PROVIDER}/{mid}"
         _jsave(PATHS[name], d)
         return f"opencode -> {d['model']}"
@@ -172,7 +181,7 @@ def set_client(name, c):
         m.setdefault("providers", {})[PROVIDER] = {
             "baseUrl": mlx_url, "api": "openai-completions", "apiKey": "not-needed",
             "models": [{"id": mid, "name": "Local mlx server", "reasoning": False,
-                        "input": inputs, "contextWindow": 65536, "maxTokens": 16384, "cost": zero}]}
+                        "input": inputs, "contextWindow": ctx, "maxTokens": 16384, "cost": zero}]}
         s["defaultProvider"], s["defaultModel"] = PROVIDER, mid
         _jsave(PATHS["pi"], m)
         _jsave(PATHS["pi-settings"], s)

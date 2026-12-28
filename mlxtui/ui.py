@@ -21,6 +21,7 @@ HELP = {
     "max_tokens": "The longest reply the server will produce (about 3/4 of a word per token). Thinking models need 8192 or more or they may be cut off.",
     "thinking": "For models that reason before answering. 'default' lets the model think (slower, usually better). 'off' skips it for fast direct answers.",
     "kv_bits": "Stores the conversation memory (KV cache) at 8 or 4 bits. Lets long chats fit, with a small quality cost. 'off' is full quality.",
+    "tool_context": "Context window the tools use, in tokens (e.g. 65536 or 131072). Applies to pi and opencode; the tools' own limit. Changing it updates tools that already use this server.",
     "extra": "Anything else to hand straight to the server, typed as on the command line. Example: --prompt-cache-size 4. Leave blank if unsure.",
     "_clients": "Choose which tools (pi, opencode, hermes) talk to this server. Press Enter to open the screen; it only edits the tools' config files and does not start or stop anything.",
 }
@@ -38,6 +39,7 @@ FIELDS = [
     ("max_tokens", "Max tokens", "text", HELP["max_tokens"]),
     ("thinking", "Thinking", "choice", ["default", "off"]),
     ("kv_bits", "KV cache quant", "choice", ["off", "8", "4"]),
+    ("tool_context", "Tool context", "text", HELP["tool_context"]),
     ("extra", "Extra args", "text", HELP["extra"]),
     ("_clients", "Tools", "clients", HELP["_clients"]),
 ]
@@ -339,6 +341,8 @@ def run(scr):
                 if v is not None:
                     c[key] = v
                     save(c)
+                    if key == "tool_context":
+                        synced = clients.refresh_mlx_clients(c)
             if status != "stopped":
                 note = "Changes apply the next time the server starts (R to restart)."
             if synced:
