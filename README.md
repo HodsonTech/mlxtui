@@ -1,5 +1,7 @@
 # mlxtui
 
+![mlxtui settings screen](docs/screenshot.png)
+
 A terminal control panel for running local MLX language and vision models on a Mac.
 
 It lets you:
